@@ -88,6 +88,20 @@ async def test_announce_buffer_and_live_stream(authed, backend):
     resp.close()
 
 
+async def test_an_unanswering_daemon_is_a_503_with_a_reason(aiohttp_client, creds, sessions):
+    from rnsd_webui.app import make_app
+    from rnsd_webui.backend import BackendError, FakeBackend
+
+    class Dead(FakeBackend):
+        async def status(self):
+            raise BackendError("rnsd did not answer (is it running, and does the rpc_key match?)")
+    c = await aiohttp_client(make_app(Dead(), creds, "t", demo=True, sessions=sessions))
+    r = await c.post("/api/login", json={"password": PASSWORD})
+    assert r.status == 200
+    r = await c.get("/api/status")
+    assert r.status == 503 and "rpc_key" in (await r.json())["error"]
+
+
 async def test_the_http_redirect_sends_browsers_to_https(aiohttp_client):
     from rnsd_webui.app import make_redirect_app
     c = await aiohttp_client(make_redirect_app(443))

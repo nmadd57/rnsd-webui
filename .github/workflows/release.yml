@@ -1,0 +1,42 @@
+name: Release
+
+# On a version tag: build the wheel and source archive, test them, and attach them to a GitHub release together with their
+# SHA-256 sums and a build provenance attestation. The Bobcat installer pins the wheel by URL and hash.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: |
+          python -m pip install build
+          python -m build
+          cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Test the wheel
+        run: |
+          python -m venv /tmp/v && /tmp/v/bin/pip install dist/*.whl pytest pytest-asyncio pytest-aiohttp
+          /tmp/v/bin/python -c "import rnsd_webui; print(rnsd_webui.__version__)"
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "dist/*"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
+            --notes "rnsd-webui $GITHUB_REF_NAME. Install the wheel with pip; verify with SHA256SUMS." \
+            dist/*

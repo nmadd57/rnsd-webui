@@ -50,6 +50,15 @@ async def security(request, handler):
 
 
 @web.middleware
+async def backend_errors(request, handler):
+    """A daemon that cannot answer is a 503 with a readable reason, not a stack trace."""
+    try:
+        return await handler(request)
+    except BackendError as exc:
+        return error(str(exc), 503)
+
+
+@web.middleware
 async def authenticate(request, handler):
     if not request.path.startswith("/api/") or request.path in PUBLIC:
         return await handler(request)
@@ -181,8 +190,8 @@ def make_redirect_app(https_port):
     return app
 
 
-def make_app(backend, creds: Credentials, version="0.1.2", demo=False, sessions=None, http_redirect=None):
-    app = web.Application(middlewares=[security, authenticate], client_max_size=64 * 1024)
+def make_app(backend, creds: Credentials, version="0.1.3", demo=False, sessions=None, http_redirect=None):
+    app = web.Application(middlewares=[security, backend_errors, authenticate], client_max_size=64 * 1024)
     app[K_BACKEND], app[K_CREDS], app[K_SESSIONS] = backend, creds, sessions or Sessions()
     app[K_VERSION], app[K_DEMO] = version, demo
     r = app.router

@@ -127,6 +127,9 @@ class RnsBackend(BaseBackend):
                 "Is rnsd running, and does its config have share_instance = yes?") from exc
         if not self.reticulum.is_connected_to_shared_instance:
             raise BackendError("not connected to a shared rnsd instance; refusing to start a second instance")
+        if self.reticulum.get_interface_stats() is None:
+            raise BackendError("rnsd refused the request for its interface statistics: this client's rpc_key does not match the "
+                               "daemon's (both configs need the same rpc_key in their [reticulum] section)")
         self.display_name = display_name
         self.identity_path = str(__import__("pathlib").Path(data_dir) / "identity")
         self.identity = self._load_identity(data_dir)
@@ -182,6 +185,8 @@ class RnsBackend(BaseBackend):
 
     async def status(self):
         st = await self._run(self.reticulum.get_interface_stats)
+        if st is None:
+            raise BackendError("rnsd did not answer (is it running, and does the rpc_key match?)")
         keep = ("name", "short_name", "type", "status", "mode", "bitrate", "rxb", "txb", "rxs", "txs", "clients",
                 "incoming_announce_frequency", "outgoing_announce_frequency", "held_announces", "ifac_signature")
         interfaces = []
@@ -201,6 +206,8 @@ class RnsBackend(BaseBackend):
 
     async def paths(self):
         table = await self._run(self.reticulum.get_path_table)
+        if table is None:
+            raise BackendError("rnsd did not answer (is it running, and does the rpc_key match?)")
         now = time.time()
         rows = []
         for p in table:
