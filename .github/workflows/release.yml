@@ -30,7 +30,7 @@ jobs:
         run: |
           python -m venv /tmp/v && /tmp/v/bin/pip install dist/*.whl pytest pytest-asyncio pytest-aiohttp
           /tmp/v/bin/python -c "import rnsd_webui; print(rnsd_webui.__version__)"
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: "dist/*"
       - name: Publish
